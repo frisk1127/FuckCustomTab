@@ -168,37 +168,29 @@ public class CustomTabHookGlobal implements IXposedHookLoadPackage {
             }
         }
 
-        Bundle extras = intent.getExtras();
-        if (extras == null) return false;
-
-        for (String key : extras.keySet()) {
-            if (key.startsWith("androidx.browser.customtabs.extra.")
-                    || key.startsWith("android.support.customtabs.extra.")) {
-                return true;
-            }
-        }
-        return false;
+        return hasCustomTabExtras(intent);
     }
 
     private void stripCustomTabExtras(Intent intent) {
-        Bundle extras = intent.getExtras();
-        if (extras == null) return;
+        String[] keys = safeExtraKeys(intent);
+        if (keys == null) return;
 
-        for (String key : extras.keySet().toArray(new String[0])) {
-            if (key.startsWith("androidx.browser.customtabs.extra.")
-                    || key.startsWith("android.support.customtabs.extra.")) {
-                intent.removeExtra(key);
+        for (String key : keys) {
+            if (isCustomTabExtraKey(key)) {
+                try {
+                    intent.removeExtra(key);
+                } catch (Throwable ignored) {
+                }
             }
         }
     }
 
     private boolean hasCustomTabExtras(Intent intent) {
-        Bundle extras = intent.getExtras();
-        if (extras == null) return false;
+        String[] keys = safeExtraKeys(intent);
+        if (keys == null) return false;
 
-        for (String key : extras.keySet()) {
-            if (key.startsWith("androidx.browser.customtabs.extra.")
-                    || key.startsWith("android.support.customtabs.extra.")) {
+        for (String key : keys) {
+            if (isCustomTabExtraKey(key)) {
                 return true;
             }
         }
@@ -225,14 +217,13 @@ public class CustomTabHookGlobal implements IXposedHookLoadPackage {
     }
 
     private String findCustomTabExtraKeys(Intent intent) {
-        Bundle extras = intent.getExtras();
-        if (extras == null) return null;
+        String[] keys = safeExtraKeys(intent);
+        if (keys == null) return null;
 
         StringBuilder sb = new StringBuilder(64);
         int count = 0;
-        for (String key : extras.keySet()) {
-            if (key.startsWith("androidx.browser.customtabs.extra.")
-                    || key.startsWith("android.support.customtabs.extra.")) {
+        for (String key : keys) {
+            if (isCustomTabExtraKey(key)) {
                 if (count > 0) sb.append(",");
                 if (count >= 5) {
                     sb.append("...");
@@ -243,6 +234,21 @@ public class CustomTabHookGlobal implements IXposedHookLoadPackage {
             }
         }
         return count == 0 ? null : sb.toString();
+    }
+
+    private boolean isCustomTabExtraKey(String key) {
+        return key != null && (key.startsWith("androidx.browser.customtabs.extra.")
+                || key.startsWith("android.support.customtabs.extra."));
+    }
+
+    private String[] safeExtraKeys(Intent intent) {
+        try {
+            Bundle extras = intent.getExtras();
+            if (extras == null) return null;
+            return extras.keySet().toArray(new String[0]);
+        } catch (Throwable t) {
+            return null;
+        }
     }
 
     private void logInfo(String tag, String msg) {
